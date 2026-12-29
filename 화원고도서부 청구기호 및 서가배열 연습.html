@@ -1,0 +1,2596 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>도서부 청구기호 및 서가배열 낙서 연습장</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            doodle: ['Gaegu', 'Noto Sans KR', 'sans-serif'],
+            sans: ['Noto Sans KR', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* =========================================================================
+       1. 순수 CSS 검정·흰색/미색 낙서 스타일 (그라데이션/이모지/데이터URI 미사용)
+       ========================================================================= */
+    :root {
+      --paper: #faf9f5;
+      --white: #ffffff;
+      --ink: #111111;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: 'Noto Sans KR', sans-serif;
+      background-image: radial-gradient(#111111 0.65px, transparent 0.65px);
+      background-size: 20px 20px;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    .doodle-panel {
+      background-color: var(--white);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px 22px 17px 23px / 22px 16px 23px 17px;
+      box-shadow: 4px 5px 0px var(--ink);
+    }
+
+    .doodle-subpanel {
+      background-color: var(--paper);
+      border: 2px solid var(--ink);
+      border-radius: 12px 16px 13px 17px / 16px 12px 17px 13px;
+      box-shadow: 2px 3px 0px var(--ink);
+    }
+
+    .doodle-btn {
+      border: 2px solid var(--ink);
+      border-radius: 12px 15px 11px 16px / 15px 11px 16px 12px;
+      box-shadow: 3px 3px 0px var(--ink);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.12s ease;
+      cursor: pointer;
+    }
+
+    .doodle-btn:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px var(--ink);
+    }
+
+    .doodle-btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px var(--ink);
+    }
+
+    .doodle-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* 서가 외곽 및 선반 */
+    .shelf-outer {
+      background-color: var(--paper);
+      border: 3px solid var(--ink);
+      border-radius: 18px 22px 18px 22px / 22px 18px 22px 18px;
+      box-shadow: 5px 6px 0px var(--ink);
+    }
+
+    .shelf-plank {
+      background-color: var(--white);
+      border-top: 2px dashed var(--ink);
+      border-bottom: 9px solid var(--ink);
+      border-radius: 12px;
+      position: relative;
+    }
+
+    /* =========================================================================
+       2. 책 단색 계열 (무늬 없음 · 책 이동 시 고유 색상이 그대로 따라감)
+       ========================================================================= */
+    .spine-solid-white {
+      background-color: #ffffff;
+      color: #111111;
+    }
+
+    .spine-solid-lightgray {
+      background-color: #e5e5e5;
+      color: #111111;
+    }
+
+    .spine-solid-darkgray {
+      background-color: #666666;
+      color: #ffffff;
+    }
+
+    .spine-solid-black {
+      background-color: #141414;
+      color: #ffffff;
+    }
+
+    /* 세워진 책 책등 카드 (핸드폰~태블릿 반응형 크기 최적화) */
+    .book-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: clamp(92px, 24vw, 138px);
+      min-width: clamp(92px, 24vw, 138px);
+      height: clamp(276px, 56vw, 362px);
+      border: 2.5px solid var(--ink);
+      border-radius: 6px 10px 10px 6px;
+      box-shadow: 3px 4px 0px var(--ink);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.15s ease;
+    }
+
+    @media (min-width: 768px) {
+      .book-card {
+        width: 138px;
+        min-width: 138px;
+        height: 362px;
+      }
+    }
+
+    .book-card:hover:not(.is-locked):not(.is-drag-origin) {
+      transform: translateY(-6px) rotate(-0.6deg);
+      box-shadow: 4px 8px 0px var(--ink);
+    }
+
+    .book-card.is-drag-origin {
+      opacity: 0.25;
+      border-style: dashed;
+      box-shadow: none;
+    }
+
+    .book-card.is-selected {
+      transform: translateY(-10px);
+      box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px var(--ink), 4px 10px 0px var(--ink);
+      z-index: 20;
+    }
+
+    .book-card.is-drop-target {
+      transform: translateY(-4px) scale(1.02);
+      box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px var(--ink);
+    }
+
+    /* 채점 결과: 맞은 책/슬롯은 초록색, 틀린 책/슬롯은 빨간색 */
+    .book-card.is-result-ok {
+      background-color: #dcfce7;
+      color: #14532d;
+      border-color: #16a34a;
+      box-shadow: 3px 4px 0px #16a34a;
+    }
+
+    .book-card.is-result-bad {
+      background-color: #fee2e2;
+      color: #7f1d1d;
+      border-color: #dc2626;
+      box-shadow: 3px 4px 0px #dc2626;
+    }
+
+    .slot-result-ok {
+      background-color: #dcfce7;
+      color: #14532d;
+      border-color: #16a34a;
+    }
+
+    .slot-result-bad {
+      background-color: #fee2e2;
+      color: #7f1d1d;
+      border-color: #dc2626;
+    }
+
+    #pointer-book-ghost {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 9999;
+      display: none;
+      transform: translate3d(-9999px, -9999px, 0) rotate(-3deg) scale(1.04);
+    }
+
+    .call-sticker {
+      background-color: #ffffff;
+      color: #111111;
+      border: 2px solid #111111;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .call-sticker-head {
+      background-color: #111111;
+      color: #ffffff;
+      font-size: clamp(9px, 2.2vw, 10px);
+      font-weight: 800;
+      text-align: center;
+      padding: 2px 3px;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .call-sticker-body {
+      padding: 3px 2px;
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: clamp(9.5px, 2.5vw, 11.5px);
+      font-weight: 800;
+      color: #111111;
+      line-height: 1.25;
+      word-break: keep-all;
+    }
+
+    .call-sticker-foot {
+      border-top: 1.5px solid #111111;
+      background-color: #faf9f5;
+      color: #111111;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: clamp(9px, 2.2vw, 10px);
+      font-weight: 800;
+      text-align: center;
+      padding: 1.5px 3px;
+    }
+
+    .vertical-title {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      max-height: clamp(72px, 16vw, 104px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: clamp(10.5px, 2.6vw, 12px);
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .title-pill {
+      background-color: #ffffff;
+      color: #111111;
+      border: 1.5px solid #111111;
+      border-radius: 6px;
+      padding: 4px 2px;
+      max-width: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- 드래그 중인 책 고스트 -->
+  <div id="pointer-book-ghost" aria-hidden="true"></div>
+
+  <div class="max-w-6xl mx-auto px-3 py-5 sm:px-6 lg:px-8 space-y-5">
+    <!-- 상단 낙서 헤더 + 이용 방법 + 영어->한글 발음 정렬 규칙 -->
+    <header class="doodle-panel p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full border-2 border-[#111111] bg-[#faf9f5] text-xs font-black mb-2">
+            <span class="font-mono">[KDC]</span>
+            <span>도서부 청구기호 &amp; 서가배열 훈련</span>
+            <span>·</span>
+            <span>쉬움(3권) / 보통(4권) / 어려움(5권)</span>
+          </div>
+          <h1 class="font-doodle text-3xl sm:text-4xl font-bold tracking-tight text-[#111111]">
+            청구기호 &amp; 서가배열 낙서 연습장
+          </h1>
+        </div>
+
+        <nav class="flex flex-wrap items-center gap-2" aria-label="학습 모드 선택">
+          <button type="button" id="btn-tab-quiz" onclick="setActiveTab('quiz')" class="doodle-btn px-3.5 py-2 text-xs sm:text-sm font-black">
+            퀴즈 연습
+          </button>
+          <button type="button" id="btn-tab-wrong" onclick="setActiveTab('wrong')" class="doodle-btn px-3.5 py-2 text-xs sm:text-sm font-black flex items-center gap-1.5">
+            <span>오답노트</span>
+            <span id="wrong-badge-num" class="px-2 py-0.5 text-xs font-black rounded-full border border-[#111111] bg-[#faf9f5] text-[#111111]">0</span>
+          </button>
+          <button type="button" id="btn-tab-free" onclick="setActiveTab('free')" class="doodle-btn px-3.5 py-2 text-xs sm:text-sm font-black">
+            자유 서가 연습
+          </button>
+          <button type="button" id="btn-tab-rules" onclick="setActiveTab('rules')" class="doodle-btn px-3.5 py-2 text-xs sm:text-sm font-black">
+            정렬 규칙 보기
+          </button>
+        </nav>
+      </div>
+
+      <!-- 앞에 어떻게 하는지 간단 안내 -->
+      <div class="doodle-subpanel p-3.5 sm:p-4">
+        <div class="text-xs sm:text-sm font-black mb-2">
+          앞에 어떻게 하는지 (도서부 서가배열 순서)
+        </div>
+        <ol class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs text-[#111111] font-medium leading-relaxed list-decimal list-inside">
+          <li>
+            <strong class="font-black">영어 -&gt; 한글 발음:</strong> A-&gt;에이, B-&gt;비, C-&gt;씨, D-&gt;디처럼 한글 발음으로 바꾼 뒤 한글 자모순·사전순으로 배열합니다.
+          </li>
+          <li>
+            <strong class="font-black">청구기호 위 -&gt; 아래:</strong> 별치기호 -&gt; 분류기호(소수점 한 자리씩) -&gt; 저자기호 -&gt; 권차(v.) -&gt; 복본(c.) 순으로 왼쪽(1번)부터 오른쪽으로 세웁니다.
+          </li>
+          <li>
+            <strong class="font-black">책 옮기기·바꾸기:</strong> 책을 끌어 옮기거나, 한 책을 누른 뒤 다른 책/번호 버튼을 누르거나, 좌/우 버튼으로 자리를 맞바꾸세요. 책의 단색 색상이 함께 이동합니다.
+          </li>
+          <li>
+            <strong class="font-black">정답 확인 후 다음 문제:</strong> 퀴즈에서는 반드시 <strong>[정답 확인]</strong>을 눌러 채점(초록/빨강)과 해설을 본 뒤 <strong>[다음 문제]</strong>로 이동합니다.
+          </li>
+        </ol>
+      </div>
+
+      <!-- 영어 -> 한글 발음 변환 규칙 안내 -->
+      <div class="doodle-subpanel p-3.5 sm:p-4 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs sm:text-sm font-black">
+            영어 저자기호/기호 정렬 규칙 (A-&gt;에이, B-&gt;비, C-&gt;씨, D-&gt;디 등 한글 발음 변환 후 가나다순)
+          </span>
+          <span class="text-[11px] font-black px-2.5 py-0.5 rounded border border-[#111111] bg-[#ffffff]">
+            A(에이) · B(비) · C(씨) · D(디) · E(이) · F(에프) · G(지) · H(에이치) · I(아이)
+          </span>
+        </div>
+        <div id="phonetic-guide-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 lg:grid-cols-9 gap-1.5 pt-1"></div>
+      </div>
+    </header>
+
+    <!-- 안내/피드백 배너 (alert / confirm 미사용) -->
+    <div id="status-banner" class="hidden doodle-subpanel px-4 py-3 text-xs sm:text-sm font-black" role="status"></div>
+
+    <!-- 메인 화면 컨테이너 -->
+    <main id="main-container"></main>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. 한글 자모 및 영어->한글 음가 테이블
+       ========================================================================= */
+    const CHO_ORDER = [
+      'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ',
+      'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'
+    ];
+
+    const JUNG_ORDER = [
+      'ㅏ', 'ㅐ', 'ㅑ', 'ㅒ', 'ㅓ', 'ㅔ', 'ㅕ', 'ㅖ',
+      'ㅗ', 'ㅘ', 'ㅙ', 'ㅚ', 'ㅛ', 'ㅜ', 'ㅝ', 'ㅞ', 'ㅟ', 'ㅠ',
+      'ㅡ', 'ㅢ', 'ㅣ'
+    ];
+
+    const ENG_PHONETIC_MAP = {
+      A: '에이', B: '비', C: '씨', D: '디', E: '이', F: '에프',
+      G: '지', H: '에이치', I: '아이', J: '제이', K: '케이', L: '엘',
+      M: '엠', N: '엔', O: '오', P: '피', Q: '큐', R: '알',
+      S: '에스', T: '티', U: '유', V: '브이', W: '더블유', X: '엑스',
+      Y: '와이', Z: '제트'
+    };
+
+    const DIFFICULTY_INFO = {
+      '쉬움': '쉬움(3권): 기본 청구기호와 단순 한글/영어 음차 구분',
+      '보통': '보통(4권): 소수점 분류기호·권차/복본·영어 한글 음차 혼합',
+      '어려움': '어려움(5권): 복합 청구기호·저자기호·권차/복본·영어 음차 혼합'
+    };
+
+    // 책 고유 단색 색상 목록 (무늬 없음, 책 객체와 함께 이동)
+    const BOOK_SOLID_COLORS = [
+      'spine-solid-white',
+      'spine-solid-lightgray',
+      'spine-solid-darkgray',
+      'spine-solid-black'
+    ];
+
+    /* =========================================================================
+       2. 퀴즈 문제 데이터 (쉬움 3권 / 보통 4권 / 어려움 5권 · 총 12문제)
+       ========================================================================= */
+    const QUIZ_PROBLEMS = [
+      {
+        id: 'q-kdc-basic',
+        difficulty: '쉬움',
+        category: 'KDC 기본 분류기호 숫자 오름차순',
+        title: '800 문학 · 300 사회과학 · 500 자연과학 청구기호 배열하기',
+        hint: 'KDC 분류기호는 작은 숫자(300 -> 500 -> 800)부터 왼쪽에서 오른쪽으로 세웁니다.',
+        explanation:
+          '분류기호 숫자 크기를 비교하면 300(사회과학) -> 500(자연과학) -> 800(문학) 순서입니다. 작은 번호가 왼쪽에 옵니다.',
+        books: [
+          {
+            id: 'b-kdc-800',
+            color: 'spine-solid-black',
+            title: '시와 소설의 밤',
+            koTitle: '시와 소설의 밤',
+            authorRaw: 'Han',
+            koAuthor: '한지우',
+            area: '문학',
+            call: { placement: '', classNo: '811.0', authorNo: '한102ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [811, 0],
+              authorTokens: [{ type: 'h', cho: 18, jung: 0, jong: 4 }, { type: 'n', val: 102 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-kdc-300',
+            color: 'spine-solid-white',
+            title: '우리 사회 이야기',
+            koTitle: '우리 사회 이야기',
+            authorRaw: 'Kang',
+            koAuthor: '강민서',
+            area: '사회과학',
+            call: { placement: '', classNo: '301.0', authorNo: '강110ㄴ', vol: '', copy: '', kdc: '300' },
+            key: {
+              placement: 0,
+              classParts: [301, 0],
+              authorTokens: [{ type: 'h', cho: 0, jung: 0, jong: 4 }, { type: 'n', val: 110 }, { type: 'h', cho: 2, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-kdc-500',
+            color: 'spine-solid-lightgray',
+            title: '별과 지구 탐험',
+            koTitle: '별과 지구 탐험',
+            authorRaw: 'Song',
+            koAuthor: '송하준',
+            area: '자연과학',
+            call: { placement: '', classNo: '520.1', authorNo: '송115ㄷ', vol: '', copy: '', kdc: '500' },
+            key: {
+              placement: 0,
+              classParts: [520, 1],
+              authorTokens: [{ type: 'h', cho: 9, jung: 8, jong: 4 }, { type: 'n', val: 115 }, { type: 'h', cho: 3, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          }
+        ]
+      },
+      {
+        id: 'q-author-ganada',
+        difficulty: '쉬움',
+        category: '저자기호 첫 글자 가나다순',
+        title: '다105ㄱ · 가105ㄱ · 나105ㄱ 저자기호 순서 맞추기',
+        hint: '같은 분류기호(813.7)일 때는 저자기호 첫 글자(가 -> 나 -> 다) 순으로 배열합니다.',
+        explanation:
+          '분류기호 813.7이 모두 같으므로 저자기호 첫 글자를 비교합니다. 가 -> 나 -> 다 순으로 왼쪽부터 세웁니다.',
+        books: [
+          {
+            id: 'b-gnd-da',
+            color: 'spine-solid-darkgray',
+            title: '다정한 계절',
+            koTitle: '다정한 계절',
+            authorRaw: 'Da',
+            koAuthor: '다',
+            area: '문학',
+            call: { placement: '', classNo: '813.7', authorNo: '다105ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 7],
+              authorTokens: [{ type: 'h', cho: 3, jung: 0, jong: 0 }, { type: 'n', val: 105 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-gnd-ga',
+            color: 'spine-solid-white',
+            title: '가벼운 발걸음',
+            koTitle: '가벼운 발걸음',
+            authorRaw: 'Ga',
+            koAuthor: '가',
+            area: '문학',
+            call: { placement: '', classNo: '813.7', authorNo: '가105ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 7],
+              authorTokens: [{ type: 'h', cho: 0, jung: 0, jong: 0 }, { type: 'n', val: 105 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-gnd-na',
+            color: 'spine-solid-lightgray',
+            title: '나의 작은 정원',
+            koTitle: '나의 작은 정원',
+            authorRaw: 'Na',
+            koAuthor: '나',
+            area: '문학',
+            call: { placement: '', classNo: '813.7', authorNo: '나105ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 7],
+              authorTokens: [{ type: 'h', cho: 2, jung: 0, jong: 0 }, { type: 'n', val: 105 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          }
+        ]
+      },
+      {
+        id: 'q-eng-abc',
+        difficulty: '쉬움',
+        category: '영어 -> 한글 발음 정렬 (A·B·C)',
+        title: 'B(비) · A(에이) · C(씨) 책을 한글 발음 순으로 세우기',
+        hint: 'A->에이, B->비, C->씨로 바꾼 뒤 첫소리 한글 순서(ㅇ -> ㅂ -> ㅅ)로 놓습니다.',
+        explanation:
+          '영어 알파벳을 한글 발음으로 바꾸면 A(에이), B(비), C(씨)입니다. 에이(ㅇ) -> 비(ㅂ) -> 씨(ㅅ) 순으로 왼쪽부터 오른쪽에 세웁니다.',
+        books: [
+          {
+            id: 'b-abc-b',
+            color: 'spine-solid-darkgray',
+            title: 'Book B',
+            koTitle: '비 도서',
+            authorRaw: 'B',
+            koAuthor: '비',
+            area: '총류',
+            call: { placement: '', classNo: '025.2', authorNo: 'B101', vol: '', copy: '', kdc: '000' },
+            key: {
+              placement: 0,
+              classParts: [25, 2],
+              authorTokens: [{ type: 'h', cho: 7, jung: 20, jong: 0 }, { type: 'n', val: 101 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-abc-c',
+            color: 'spine-solid-black',
+            title: 'Code C',
+            koTitle: '씨 도서',
+            authorRaw: 'C',
+            koAuthor: '씨',
+            area: '총류',
+            call: { placement: '', classNo: '025.2', authorNo: 'C101', vol: '', copy: '', kdc: '000' },
+            key: {
+              placement: 0,
+              classParts: [25, 2],
+              authorTokens: [{ type: 'h', cho: 9, jung: 20, jong: 0 }, { type: 'n', val: 101 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-abc-a',
+            color: 'spine-solid-white',
+            title: 'Alpha A',
+            koTitle: '에이 도서',
+            authorRaw: 'A',
+            koAuthor: '에이',
+            area: '총류',
+            call: { placement: '', classNo: '025.2', authorNo: 'A101', vol: '', copy: '', kdc: '000' },
+            key: {
+              placement: 0,
+              classParts: [25, 2],
+              authorTokens: [
+                { type: 'h', cho: 11, jung: 5, jong: 0 },
+                { type: 'h', cho: 11, jung: 20, jong: 0 },
+                { type: 'n', val: 101 }
+              ],
+              vol: 0,
+              copy: 1
+            }
+          }
+        ]
+      },
+      {
+        id: 'q-dec-compare',
+        difficulty: '쉬움',
+        category: '분류기호 소수점 순서',
+        title: '813.8 · 813.5 · 813.6 분류기호 순서 맞추기',
+        hint: '분류기호 소수점 아래 첫째 자리 숫자(5 -> 6 -> 8)가 작은 것부터 왼쪽에 세웁니다.',
+        explanation:
+          '소수점 아래 첫째 자리가 5, 6, 8이므로 813.5 -> 813.6 -> 813.8 순서로 왼쪽에서 오른쪽에 배열합니다.',
+        books: [
+          {
+            id: 'b-dec-8138',
+            color: 'spine-solid-black',
+            title: '겨울밤 산책',
+            koTitle: '겨울밤 산책',
+            authorRaw: 'Park',
+            koAuthor: '박서연',
+            area: '문학',
+            call: { placement: '', classNo: '813.8', authorNo: '박201ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 8],
+              authorTokens: [{ type: 'h', cho: 7, jung: 0, jong: 17 }, { type: 'n', val: 201 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-dec-8135',
+            color: 'spine-solid-white',
+            title: '첫걸음 문장',
+            koTitle: '첫걸음 문장',
+            authorRaw: 'Park',
+            koAuthor: '박서연',
+            area: '문학',
+            call: { placement: '', classNo: '813.5', authorNo: '박201ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 5],
+              authorTokens: [{ type: 'h', cho: 7, jung: 0, jong: 17 }, { type: 'n', val: 201 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-dec-8136',
+            color: 'spine-solid-lightgray',
+            title: '초여름 정원',
+            koTitle: '초여름 정원',
+            authorRaw: 'Park',
+            koAuthor: '박서연',
+            area: '문학',
+            call: { placement: '', classNo: '813.6', authorNo: '박201ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 6],
+              authorTokens: [{ type: 'h', cho: 7, jung: 0, jong: 17 }, { type: 'n', val: 201 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          }
+        ]
+      },
+      {
+        id: 'q-dec-12-2',
+        difficulty: '보통',
+        category: '소수점 분류기호 비교 (813.2 · 813.5 · 813.8 · 814.1)',
+        title: '813.5 · 814.1 · 813.2 · 813.8 분류기호 배열하기',
+        hint: '정수 부분(813 vs 814)을 먼저 보고, 813 안에서는 소수점 첫째 자리(2 -> 5 -> 8)를 비교합니다.',
+        explanation:
+          '813.2 -> 813.5 -> 813.8 다음이 814.1입니다. 정수 813이 814보다 앞서고, 813 내에서는 2, 5, 8 순으로 정렬됩니다.',
+        books: [
+          {
+            id: 'b-m-8135',
+            color: 'spine-solid-black',
+            title: '가을 산책',
+            koTitle: '가을 산책',
+            authorRaw: 'Kim',
+            koAuthor: '김도윤',
+            area: '문학',
+            call: { placement: '', classNo: '813.5', authorNo: '김112ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 5],
+              authorTokens: [{ type: 'h', cho: 0, jung: 20, jong: 21 }, { type: 'n', val: 112 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-m-8141',
+            color: 'spine-solid-lightgray',
+            title: '희곡 입문',
+            koTitle: '희곡 입문',
+            authorRaw: 'Kim',
+            koAuthor: '김도윤',
+            area: '문학',
+            call: { placement: '', classNo: '814.1', authorNo: '김112ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [814, 1],
+              authorTokens: [{ type: 'h', cho: 0, jung: 20, jong: 21 }, { type: 'n', val: 112 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-m-8132',
+            color: 'spine-solid-white',
+            title: '여름 일기',
+            koTitle: '여름 일기',
+            authorRaw: 'Kim',
+            koAuthor: '김도윤',
+            area: '문학',
+            call: { placement: '', classNo: '813.2', authorNo: '김112ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 2],
+              authorTokens: [{ type: 'h', cho: 0, jung: 20, jong: 21 }, { type: 'n', val: 112 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-m-8138',
+            color: 'spine-solid-darkgray',
+            title: '겨울 편지',
+            koTitle: '겨울 편지',
+            authorRaw: 'Kim',
+            koAuthor: '김도윤',
+            area: '문학',
+            call: { placement: '', classNo: '813.8', authorNo: '김112ㄱ', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 8],
+              authorTokens: [{ type: 'h', cho: 0, jung: 20, jong: 21 }, { type: 'n', val: 112 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 0,
+              copy: 1
+            }
+          }
+        ]
+      },
+      {
+        id: 'q-jamo-order',
+        difficulty: '보통',
+        category: '같은 분류기호 아래 자음·모음 순서 비교',
+        title: 'ㄱ100 · ㄲ100 · ㄴ100 · ㄷ100 (및 ㅏ·ㅐ·ㅑ·ㅓ) 배열하기',
+        hint: '한글 자음 순서는 ㄱ -> ㄲ -> ㄴ -> ㄷ이고, 모음 순서는 ㅏ -> ㅐ -> ㅑ -> ㅓ입니다.',
+        explanation:
+          '예사소리(ㄱ, ㄷ)와 된소리(ㄲ)의 순서를 기억하세요. ㄱ(가) -> ㄲ(까) -> ㄴ(냐) -> ㄷ(더) 순으로 왼쪽부터 배열합니다.',
+        books: [
+          {
+            id: 'b-jamo-kk',
+            color: 'spine-solid-darkgray',
+            title: '까치 소리',
+            koTitle: '까치 소리',
+            authorRaw: 'Kka',
+            koAuthor: '까',
+            area: '문학',
+            call: { placement: '', classNo: '811.5', authorNo: '까100', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [811, 5],
+              authorTokens: [{ type: 'h', cho: 1, jung: 0, jong: 0 }, { type: 'n', val: 100 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-jamo-d',
+            color: 'spine-solid-black',
+            title: '더 넓은 바다',
+            koTitle: '더 넓은 바다',
+            authorRaw: 'Deo',
+            koAuthor: '더',
+            area: '문학',
+            call: { placement: '', classNo: '811.5', authorNo: '더100', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [811, 5],
+              authorTokens: [{ type: 'h', cho: 3, jung: 4, jong: 0 }, { type: 'n', val: 100 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-jamo-g',
+            color: 'spine-solid-white',
+            title: '가을 하늘',
+            koTitle: '가을 하늘',
+            authorRaw: 'Ga',
+            koAuthor: '가',
+            area: '문학',
+            call: { placement: '', classNo: '811.5', authorNo: '가100', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [811, 5],
+              authorTokens: [{ type: 'h', cho: 0, jung: 0, jong: 0 }, { type: 'n', val: 100 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-jamo-n',
+            color: 'spine-solid-lightgray',
+            title: '냐옹이 일기',
+            koTitle: '냐옹이 일기',
+            authorRaw: 'Nya',
+            koAuthor: '냐',
+            area: '문학',
+            call: { placement: '', classNo: '811.5', authorNo: '냐100', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [811, 5],
+              authorTokens: [{ type: 'h', cho: 2, jung: 2, jong: 0 }, { type: 'n', val: 100 }],
+              vol: 0,
+              copy: 1
+            }
+          }
+        ]
+      },
+      {
+        id: 'q-vol-copy',
+        difficulty: '보통',
+        category: '권차기호(v.1, v.2, v.10) 및 복본기호(c.1, c.2)',
+        title: 'v.10 · v.2(c.2) · v.1 · v.2(c.1) 시리즈 순서 맞추기',
+        hint: '권차 번호는 숫자 크기 순(v.1 -> v.2 -> v.10)이고, 같은 권 안에서는 복본 순(c.1 -> c.2)입니다.',
+        explanation:
+          '권차 기호는 v.1 -> v.2(c.1) -> v.2(c.2) -> v.10 순입니다. v.10은 10권이므로 v.2 뒤에 옵니다.',
+        books: [
+          {
+            id: 'b-vc-v10',
+            color: 'spine-solid-black',
+            title: '과학백과 10권',
+            koTitle: '과학백과 10권',
+            authorRaw: 'Choi',
+            koAuthor: '최지훈',
+            area: '자연과학',
+            call: { placement: '', classNo: '403.1', authorNo: '최120ㄱ', vol: 'v.10', copy: 'c.1', kdc: '400' },
+            key: {
+              placement: 0,
+              classParts: [403, 1],
+              authorTokens: [{ type: 'h', cho: 14, jung: 11, jong: 0 }, { type: 'n', val: 120 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 10,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-vc-v2c2',
+            color: 'spine-solid-darkgray',
+            title: '과학백과 2권(복본2)',
+            koTitle: '과학백과 2권',
+            authorRaw: 'Choi',
+            koAuthor: '최지훈',
+            area: '자연과학',
+            call: { placement: '', classNo: '403.1', authorNo: '최120ㄱ', vol: 'v.2', copy: 'c.2', kdc: '400' },
+            key: {
+              placement: 0,
+              classParts: [403, 1],
+              authorTokens: [{ type: 'h', cho: 14, jung: 11, jong: 0 }, { type: 'n', val: 120 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 2,
+              copy: 2
+            }
+          },
+          {
+            id: 'b-vc-v1',
+            color: 'spine-solid-white',
+            title: '과학백과 1권',
+            koTitle: '과학백과 1권',
+            authorRaw: 'Choi',
+            koAuthor: '최지훈',
+            area: '자연과학',
+            call: { placement: '', classNo: '403.1', authorNo: '최120ㄱ', vol: 'v.1', copy: 'c.1', kdc: '400' },
+            key: {
+              placement: 0,
+              classParts: [403, 1],
+              authorTokens: [{ type: 'h', cho: 14, jung: 11, jong: 0 }, { type: 'n', val: 120 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 1,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-vc-v2c1',
+            color: 'spine-solid-lightgray',
+            title: '과학백과 2권(복본1)',
+            koTitle: '과학백과 2권',
+            authorRaw: 'Choi',
+            koAuthor: '최지훈',
+            area: '자연과학',
+            call: { placement: '', classNo: '403.1', authorNo: '최120ㄱ', vol: 'v.2', copy: 'c.1', kdc: '400' },
+            key: {
+              placement: 0,
+              classParts: [403, 1],
+              authorTokens: [{ type: 'h', cho: 14, jung: 11, jong: 0 }, { type: 'n', val: 120 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 2,
+              copy: 1
+            }
+          }
+        ]
+      },
+      {
+        id: 'q-eng-aems',
+        difficulty: '보통',
+        category: '영어 기호 혼합 (A·E·M·S -> 에이·이·엠·에스)',
+        title: 'M(엠) · S(에스) · A(에이) · E(이) 한글 발음순 배열하기',
+        hint: 'A->에이, E->이, M->엠, S->에스로 바꾼 뒤 한글 발음 사전순으로 세웁니다.',
+        explanation:
+          '한글 발음으로 바꾸면 A(에이) -> E(이) -> M(엠) -> S(에스)입니다. 모두 ㅇ 발음으로 시작하므로 둘째 음절(ㅣ -> ㅔ -> ㅐ)을 비교합니다.',
+        books: [
+          {
+            id: 'b-aems-m',
+            color: 'spine-solid-darkgray',
+            title: 'Map M',
+            koTitle: '엠 지도',
+            authorRaw: 'M',
+            koAuthor: '엠',
+            area: '역사',
+            call: { placement: '', classNo: '910.4', authorNo: 'M101', vol: '', copy: '', kdc: '900' },
+            key: {
+              placement: 0,
+              classParts: [910, 4],
+              authorTokens: [{ type: 'h', cho: 11, jung: 5, jong: 16 }, { type: 'n', val: 101 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-aems-s',
+            color: 'spine-solid-black',
+            title: 'Star S',
+            koTitle: '에스 별',
+            authorRaw: 'S',
+            koAuthor: '에스',
+            area: '역사',
+            call: { placement: '', classNo: '910.4', authorNo: 'S101', vol: '', copy: '', kdc: '900' },
+            key: {
+              placement: 0,
+              classParts: [910, 4],
+              authorTokens: [
+                { type: 'h', cho: 11, jung: 5, jong: 0 },
+                { type: 'h', cho: 9, jung: 18, jong: 19 },
+                { type: 'n', val: 101 }
+              ],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-aems-a',
+            color: 'spine-solid-white',
+            title: 'Atlas A',
+            koTitle: '에이 지도',
+            authorRaw: 'A',
+            koAuthor: '에이',
+            area: '역사',
+            call: { placement: '', classNo: '910.4', authorNo: 'A101', vol: '', copy: '', kdc: '900' },
+            key: {
+              placement: 0,
+              classParts: [910, 4],
+              authorTokens: [
+                { type: 'h', cho: 11, jung: 5, jong: 0 },
+                { type: 'h', cho: 11, jung: 20, jong: 0 },
+                { type: 'n', val: 101 }
+              ],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-aems-e',
+            color: 'spine-solid-lightgray',
+            title: 'Era E',
+            koTitle: '이 시대',
+            authorRaw: 'E',
+            koAuthor: '이',
+            area: '역사',
+            call: { placement: '', classNo: '910.4', authorNo: 'E101', vol: '', copy: '', kdc: '900' },
+            key: {
+              placement: 0,
+              classParts: [910, 4],
+              authorTokens: [{ type: 'h', cho: 11, jung: 20, jong: 0 }, { type: 'n', val: 101 }],
+              vol: 0,
+              copy: 1
+            }
+          }
+        ]
+      },
+      {
+        id: 'q-hard-all',
+        difficulty: '어려움',
+        category: '분류기호 -> 저자기호 -> 권차기호 -> 복본기호 복합 배열',
+        title: '5권 복합 청구기호(소수점 · 저자 뒤 초성 · 권차 · 복본) 세우기',
+        hint: '분류기호 -> 저자기호(뒤 초성 포함) -> 권차(v.) -> 복본(c.) 순으로 차례대로 비교하세요.',
+        explanation:
+          '813.6 이200ㄱ(v.1) -> 813.6 이200ㄴ(v.1) -> 813.6 이200ㄴ(v.2, c.1) -> 813.6 이200ㄴ(v.2, c.2) -> 813.7 이200ㄱ 순입니다.',
+        books: [
+          {
+            id: 'b-comp-5',
+            color: 'spine-solid-black',
+            title: '소설 연구 813.7',
+            koTitle: '소설 연구',
+            authorRaw: 'Lee',
+            koAuthor: '이수민',
+            area: '문학',
+            call: { placement: '', classNo: '813.7', authorNo: '이200ㄱ', vol: 'v.1', copy: 'c.1', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 7],
+              authorTokens: [{ type: 'h', cho: 11, jung: 20, jong: 0 }, { type: 'n', val: 200 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 1,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-comp-3',
+            color: 'spine-solid-darkgray',
+            title: '단편집 2권(복본1)',
+            koTitle: '단편집 2권',
+            authorRaw: 'Lee',
+            koAuthor: '이수민',
+            area: '문학',
+            call: { placement: '', classNo: '813.6', authorNo: '이200ㄴ', vol: 'v.2', copy: 'c.1', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 6],
+              authorTokens: [{ type: 'h', cho: 11, jung: 20, jong: 0 }, { type: 'n', val: 200 }, { type: 'h', cho: 2, jung: 0, jong: 0 }],
+              vol: 2,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-comp-1',
+            color: 'spine-solid-white',
+            title: '단편집 ㄱ 1권',
+            koTitle: '단편집 ㄱ',
+            authorRaw: 'Lee',
+            koAuthor: '이수민',
+            area: '문학',
+            call: { placement: '', classNo: '813.6', authorNo: '이200ㄱ', vol: 'v.1', copy: 'c.1', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 6],
+              authorTokens: [{ type: 'h', cho: 11, jung: 20, jong: 0 }, { type: 'n', val: 200 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+              vol: 1,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-comp-4',
+            color: 'spine-solid-lightgray',
+            title: '단편집 2권(복본2)',
+            koTitle: '단편집 2권',
+            authorRaw: 'Lee',
+            koAuthor: '이수민',
+            area: '문학',
+            call: { placement: '', classNo: '813.6', authorNo: '이200ㄴ', vol: 'v.2', copy: 'c.2', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 6],
+              authorTokens: [{ type: 'h', cho: 11, jung: 20, jong: 0 }, { type: 'n', val: 200 }, { type: 'h', cho: 2, jung: 0, jong: 0 }],
+              vol: 2,
+              copy: 2
+            }
+          },
+          {
+            id: 'b-comp-2',
+            color: 'spine-solid-white',
+            title: '단편집 ㄴ 1권',
+            koTitle: '단편집 ㄴ',
+            authorRaw: 'Lee',
+            koAuthor: '이수민',
+            area: '문학',
+            call: { placement: '', classNo: '813.6', authorNo: '이200ㄴ', vol: 'v.1', copy: 'c.1', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 6],
+              authorTokens: [{ type: 'h', cho: 11, jung: 20, jong: 0 }, { type: 'n', val: 200 }, { type: 'h', cho: 2, jung: 0, jong: 0 }],
+              vol: 1,
+              copy: 1
+            }
+          }
+        ]
+      },
+      {
+        id: 'q-trap-vowels',
+        difficulty: '어려움',
+        category: '헷갈리는 자음·모음·쌍자음 함정 (ㄱ vs ㄲ, ㅐ vs ㅔ, ㅘ vs ㅚ)',
+        title: '함정 모음·자음 5권(개10 · 게10 · 과10 · 괴10 · 까10) 배열하기',
+        hint: '모음 순서(ㅏ -> ㅐ -> ㅓ -> ㅔ -> ㅘ -> ㅚ)와 된소리(ㄲ) 위치를 꼼꼼히 확인하세요.',
+        explanation:
+          '개(ㅐ) -> 게(ㅔ) -> 과(ㅘ) -> 괴(ㅚ) 순으로 모음이 진행하고, ㄲ은 ㄱ 뒤·ㄴ 앞에 위치하므로 까(ㄲ)가 마지막에 옵니다.',
+        books: [
+          {
+            id: 'b-trap-oe',
+            color: 'spine-solid-lightgray',
+            title: '괴담 모음집',
+            koTitle: '괴담 모음집',
+            authorRaw: 'Goe',
+            koAuthor: '괴',
+            area: '문학',
+            call: { placement: '', classNo: '813.9', authorNo: '괴10', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 9],
+              authorTokens: [{ type: 'h', cho: 0, jung: 11, jong: 0 }, { type: 'n', val: 10 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-trap-kk',
+            color: 'spine-solid-black',
+            title: '까만 밤의 빛',
+            koTitle: '까만 밤의 빛',
+            authorRaw: 'Kka',
+            koAuthor: '까',
+            area: '문학',
+            call: { placement: '', classNo: '813.9', authorNo: '까10', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 9],
+              authorTokens: [{ type: 'h', cho: 1, jung: 0, jong: 0 }, { type: 'n', val: 10 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-trap-ae',
+            color: 'spine-solid-white',
+            title: '개나리 언덕',
+            koTitle: '개나리 언덕',
+            authorRaw: 'Gae',
+            koAuthor: '개',
+            area: '문학',
+            call: { placement: '', classNo: '813.9', authorNo: '개10', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 9],
+              authorTokens: [{ type: 'h', cho: 0, jung: 1, jong: 0 }, { type: 'n', val: 10 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-trap-wa',
+            color: 'spine-solid-darkgray',
+            title: '과수원 길',
+            koTitle: '과수원 길',
+            authorRaw: 'Gwa',
+            koAuthor: '과',
+            area: '문학',
+            call: { placement: '', classNo: '813.9', authorNo: '과10', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 9],
+              authorTokens: [{ type: 'h', cho: 0, jung: 9, jong: 0 }, { type: 'n', val: 10 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-trap-e',
+            color: 'spine-solid-white',
+            title: '게으른 오후',
+            koTitle: '게으른 오후',
+            authorRaw: 'Ge',
+            koAuthor: '게',
+            area: '문학',
+            call: { placement: '', classNo: '813.9', authorNo: '게10', vol: '', copy: '', kdc: '800' },
+            key: {
+              placement: 0,
+              classParts: [813, 9],
+              authorTokens: [{ type: 'h', cho: 0, jung: 5, jong: 0 }, { type: 'n', val: 10 }],
+              vol: 0,
+              copy: 1
+            }
+          }
+        ]
+      },
+      {
+        id: 'q-mixed-eng-kor',
+        difficulty: '어려움',
+        category: '한글 저자기호 + 영어 발음 기호(B->비, D->디, G->지) 혼합 실전',
+        title: 'B(비) · G(지) · D(디) · 가101 · 나101 실전 서가배열하기',
+        hint: '영어 기호는 한글 발음(B->비, D->디, G->지)으로 변환한 뒤 가나다순으로 함께 정렬합니다.',
+        explanation:
+          '가101(ㄱ) -> 나101(ㄴ) -> B(비, ㅂ) -> D(디, ㄷ) -> G(지, ㅈ) 순서입니다. ㄱ -> ㄴ -> ㅂ -> ㄷ -> ㅈ 자음 순서를 따릅니다.',
+        books: [
+          {
+            id: 'b-mix-g',
+            color: 'spine-solid-black',
+            title: 'Graph G',
+            koTitle: '지 그래프',
+            authorRaw: 'G',
+            koAuthor: '지',
+            area: '기술과학',
+            call: { placement: '', classNo: '501.8', authorNo: 'G101', vol: '', copy: '', kdc: '500' },
+            key: {
+              placement: 0,
+              classParts: [501, 8],
+              authorTokens: [{ type: 'h', cho: 12, jung: 20, jong: 0 }, { type: 'n', val: 101 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-mix-na',
+            color: 'spine-solid-lightgray',
+            title: '나비의 설계',
+            koTitle: '나비의 설계',
+            authorRaw: 'Na',
+            koAuthor: '나',
+            area: '기술과학',
+            call: { placement: '', classNo: '501.8', authorNo: '나101', vol: '', copy: '', kdc: '500' },
+            key: {
+              placement: 0,
+              classParts: [501, 8],
+              authorTokens: [{ type: 'h', cho: 2, jung: 0, jong: 0 }, { type: 'n', val: 101 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-mix-b',
+            color: 'spine-solid-darkgray',
+            title: 'Build B',
+            koTitle: '비 설계',
+            authorRaw: 'B',
+            koAuthor: '비',
+            area: '기술과학',
+            call: { placement: '', classNo: '501.8', authorNo: 'B101', vol: '', copy: '', kdc: '500' },
+            key: {
+              placement: 0,
+              classParts: [501, 8],
+              authorTokens: [{ type: 'h', cho: 7, jung: 20, jong: 0 }, { type: 'n', val: 101 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-mix-ga',
+            color: 'spine-solid-white',
+            title: '가장 빠른 길',
+            koTitle: '가장 빠른 길',
+            authorRaw: 'Ga',
+            koAuthor: '가',
+            area: '기술과학',
+            call: { placement: '', classNo: '501.8', authorNo: '가101', vol: '', copy: '', kdc: '500' },
+            key: {
+              placement: 0,
+              classParts: [501, 8],
+              authorTokens: [{ type: 'h', cho: 0, jung: 0, jong: 0 }, { type: 'n', val: 101 }],
+              vol: 0,
+              copy: 1
+            }
+          },
+          {
+            id: 'b-mix-d',
+            color: 'spine-solid-white',
+            title: 'Drive D',
+            koTitle: '디 드라이브',
+            authorRaw: 'D',
+            koAuthor: '디',
+            area: '기술과학',
+            call: { placement: '', classNo: '501.8', authorNo: 'D101', vol: '', copy: '', kdc: '500' },
+            key: {
+              placement: 0,
+              classParts: [501, 8],
+              authorTokens: [{ type: 'h', cho: 3, jung: 20, jong: 0 }, { type: 'n', val: 101 }],
+              vol: 0,
+              copy: 1
+            }
+          }
+        ]
+      }
+    ];
+
+    // 자유 서가 연습용 5권 풀 (쉬움 3권 / 보통 4권 / 어려움 5권)
+    const FREE_BOOKS_POOL = [
+      {
+        id: 'f-a',
+        color: 'spine-solid-white',
+        title: 'Alpha Note A',
+        koTitle: '에이 노트',
+        authorRaw: 'A',
+        koAuthor: '에이',
+        area: '총류',
+        call: { placement: '', classNo: '025.1', authorNo: 'A110', vol: '', copy: '', kdc: '000' },
+        key: {
+          placement: 0,
+          classParts: [25, 1],
+          authorTokens: [
+            { type: 'h', cho: 11, jung: 5, jong: 0 },
+            { type: 'h', cho: 11, jung: 20, jong: 0 },
+            { type: 'n', val: 110 }
+          ],
+          vol: 0,
+          copy: 1
+        }
+      },
+      {
+        id: 'f-b',
+        color: 'spine-solid-lightgray',
+        title: 'Beta Note B',
+        koTitle: '비 노트',
+        authorRaw: 'B',
+        koAuthor: '비',
+        area: '총류',
+        call: { placement: '', classNo: '025.1', authorNo: 'B110', vol: '', copy: '', kdc: '000' },
+        key: {
+          placement: 0,
+          classParts: [25, 1],
+          authorTokens: [{ type: 'h', cho: 7, jung: 20, jong: 0 }, { type: 'n', val: 110 }],
+          vol: 0,
+          copy: 1
+        }
+      },
+      {
+        id: 'f-c',
+        color: 'spine-solid-darkgray',
+        title: 'Code Note C',
+        koTitle: '씨 노트',
+        authorRaw: 'C',
+        koAuthor: '씨',
+        area: '총류',
+        call: { placement: '', classNo: '025.1', authorNo: 'C110', vol: '', copy: '', kdc: '000' },
+        key: {
+          placement: 0,
+          classParts: [25, 1],
+          authorTokens: [{ type: 'h', cho: 9, jung: 20, jong: 0 }, { type: 'n', val: 110 }],
+          vol: 0,
+          copy: 1
+        }
+      },
+      {
+        id: 'f-v1',
+        color: 'spine-solid-black',
+        title: '문학 산책 1권',
+        koTitle: '문학 산책 1권',
+        authorRaw: 'Kim',
+        koAuthor: '김',
+        area: '문학',
+        call: { placement: '', classNo: '811.6', authorNo: '김110ㄱ', vol: 'v.1', copy: 'c.1', kdc: '800' },
+        key: {
+          placement: 0,
+          classParts: [811, 6],
+          authorTokens: [{ type: 'h', cho: 0, jung: 20, jong: 21 }, { type: 'n', val: 110 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+          vol: 1,
+          copy: 1
+        }
+      },
+      {
+        id: 'f-v2',
+        color: 'spine-solid-white',
+        title: '문학 산책 2권(복본2)',
+        koTitle: '문학 산책 2권',
+        authorRaw: 'Kim',
+        koAuthor: '김',
+        area: '문학',
+        call: { placement: '', classNo: '811.6', authorNo: '김110ㄱ', vol: 'v.2', copy: 'c.2', kdc: '800' },
+        key: {
+          placement: 0,
+          classParts: [811, 6],
+          authorTokens: [{ type: 'h', cho: 0, jung: 20, jong: 21 }, { type: 'n', val: 110 }, { type: 'h', cho: 0, jung: 0, jong: 0 }],
+          vol: 2,
+          copy: 2
+        }
+      }
+    ];
+
+    /* =========================================================================
+       3. 정렬 비교 및 셔플 함수
+       ========================================================================= */
+    function compareTokenList(aList, bList) {
+      const len = Math.max(aList.length, bList.length);
+      for (let i = 0; i < len; i++) {
+        const a = aList[i];
+        const b = bList[i];
+        if (!a && !b) return 0;
+        if (!a) return -1;
+        if (!b) return 1;
+
+        if (a.type === 'h' && b.type === 'h') {
+          if (a.cho !== b.cho) return a.cho - b.cho;
+          if (a.jung !== b.jung) return a.jung - b.jung;
+          if (a.jong !== b.jong) return a.jong - b.jong;
+        } else if (a.type === 'n' && b.type === 'n') {
+          if (a.val !== b.val) return a.val - b.val;
+        } else {
+          return a.type === 'h' ? -1 : 1;
+        }
+      }
+      return 0;
+    }
+
+    function compareBookKeys(k1, k2) {
+      if ((k1.placement || 0) !== (k2.placement || 0)) {
+        return (k1.placement || 0) - (k2.placement || 0);
+      }
+
+      const p1 = k1.classParts || [];
+      const p2 = k2.classParts || [];
+      const maxLen = Math.max(p1.length, p2.length);
+      for (let i = 0; i < maxLen; i++) {
+        if (p1[i] === undefined && p2[i] === undefined) break;
+        if (p1[i] === undefined) return -1;
+        if (p2[i] === undefined) return 1;
+        if (p1[i] !== p2[i]) return p1[i] - p2[i];
+      }
+
+      const tokenCmp = compareTokenList(k1.authorTokens || [], k2.authorTokens || []);
+      if (tokenCmp !== 0) return tokenCmp;
+
+      if ((k1.vol || 0) !== (k2.vol || 0)) return (k1.vol || 0) - (k2.vol || 0);
+      if ((k1.copy || 1) !== (k2.copy || 1)) return (k1.copy || 1) - (k2.copy || 1);
+      return 0;
+    }
+
+    function getSortedBooks(books) {
+      return [...(books || [])].sort((a, b) => compareBookKeys(a.key, b.key));
+    }
+
+    function shuffleBooksNotSorted(books) {
+      const safeBooks = Array.isArray(books) && books.length > 0 ? [...books] : [...FREE_BOOKS_POOL.slice(0, 3)];
+      const targetOrder = getSortedBooks(safeBooks).map((b) => b.id).join(',');
+      let copyArr = [...safeBooks];
+      for (let t = 0; t < 15; t++) {
+        for (let i = copyArr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copyArr[i], copyArr[j]] = [copyArr[j], copyArr[i]];
+        }
+        if (copyArr.map((b) => b.id).join(',') !== targetOrder) break;
+      }
+      return copyArr;
+    }
+
+    /* =========================================================================
+       4. 앱 상태 및 오답노트 관리
+       ========================================================================= */
+    const STORAGE_KEY = 'doodle_library_wrong_notes_v4';
+
+    const state = {
+      activeTab: 'quiz', // 'quiz' | 'wrong' | 'free' | 'rules'
+      difficulty: '쉬움', // '쉬움' (3권) | '보통' (4권) | '어려움' (5권)
+      quizMode: 'all', // 'all' | 'wrong'
+      quizList: [],
+      quizIndex: 0,
+      quizBooks: [],
+      checked: false,
+      checkResult: null,
+      quizCompleted: false,
+      history: [],
+      selectedIndex: null,
+      freeBooks: [],
+      freeCheckResult: null,
+      wrongNotes: []
+    };
+
+    function loadWrongNotes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function saveWrongNotes() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.wrongNotes));
+      } catch (err) {
+        showBanner('브라우저 저장소 제한으로 현재 세션에서 오답이 유지됩니다.');
+      }
+      updateWrongBadge();
+    }
+
+    function recordWrong(problemId) {
+      const existing = state.wrongNotes.find((item) => item.problemId === problemId);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        state.wrongNotes.push({ problemId, count: 1 });
+      }
+      saveWrongNotes();
+    }
+
+    function clearWrongIfSolved(problemId) {
+      state.wrongNotes = state.wrongNotes.filter((item) => item.problemId !== problemId);
+      saveWrongNotes();
+    }
+
+    function updateWrongBadge() {
+      const badge = document.getElementById('wrong-badge-num');
+      if (badge) badge.textContent = String(state.wrongNotes.length);
+    }
+
+    function showBanner(text) {
+      const el = document.getElementById('status-banner');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove('hidden');
+    }
+
+    function hideBanner() {
+      const el = document.getElementById('status-banner');
+      if (!el) return;
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+
+    function currentQuizProblem() {
+      if (!Array.isArray(state.quizList) || state.quizList.length === 0) {
+        return QUIZ_PROBLEMS[0];
+      }
+      return state.quizList[state.quizIndex] || state.quizList[0];
+    }
+
+    function loadQuizAt(idx) {
+      const safeList = Array.isArray(state.quizList) && state.quizList.length > 0
+        ? state.quizList
+        : [...QUIZ_PROBLEMS];
+      state.quizList = safeList;
+      state.quizIndex = Math.max(0, Math.min(idx, safeList.length - 1));
+      const prob = state.quizList[state.quizIndex];
+      state.quizBooks = shuffleBooksNotSorted(prob.books);
+      state.checked = false;
+      state.checkResult = null;
+      state.quizCompleted = false;
+      state.selectedIndex = null;
+    }
+
+    function startQuiz(mode = 'all', specificIds = null) {
+      hideBanner();
+      state.activeTab = 'quiz';
+      state.quizMode = mode;
+      state.history = [];
+
+      if (mode === 'wrong') {
+        const targetIds = Array.isArray(specificIds) && specificIds.length > 0
+          ? specificIds
+          : state.wrongNotes.map((w) => w.problemId);
+        const filtered = QUIZ_PROBLEMS.filter((p) => targetIds.includes(p.id));
+        if (filtered.length === 0) {
+          showBanner('다시 풀 오답 문제가 없습니다. 전체 퀴즈로 시작합니다.');
+          state.quizMode = 'all';
+          state.quizList = [...QUIZ_PROBLEMS];
+        } else {
+          state.quizList = filtered;
+        }
+      } else {
+        state.quizList = [...QUIZ_PROBLEMS];
+      }
+
+      loadQuizAt(0);
+      render();
+    }
+
+    function buildFreeBooksByDifficulty(diff) {
+      const countMap = { '쉬움': 3, '보통': 4, '어려움': 5 };
+      const count = countMap[diff] || 3;
+      return FREE_BOOKS_POOL.slice(0, count).map((b, i) => ({
+        ...b,
+        color: b.color || BOOK_SOLID_COLORS[i % BOOK_SOLID_COLORS.length]
+      }));
+    }
+
+    function selectDifficulty(diff, targetTab = null) {
+      hideBanner();
+      state.difficulty = diff;
+      const books = buildFreeBooksByDifficulty(diff);
+      state.freeBooks = shuffleBooksNotSorted(books);
+      state.freeCheckResult = null;
+      state.selectedIndex = null;
+      if (targetTab) {
+        state.activeTab = targetTab;
+      }
+      render();
+    }
+
+    function checkFreeBooks() {
+      const sorted = getSortedBooks(state.freeBooks);
+      const expectedIds = sorted.map((b) => b.id);
+      const itemStatuses = state.freeBooks.map((book, idx) => {
+        const rightPos = expectedIds.indexOf(book.id) + 1;
+        return {
+          book,
+          userPos: idx + 1,
+          rightPos,
+          ok: rightPos === idx + 1
+        };
+      });
+      state.freeCheckResult = {
+        isCorrectOrder: itemStatuses.every((s) => s.ok),
+        sorted,
+        itemStatuses
+      };
+      render();
+    }
+
+    /* =========================================================================
+       5. 책 이동 / 교체 (드래그앤드롭 · 클릭 교체 · 좌/우 이동 버튼)
+       ========================================================================= */
+    let pointerDrag = null;
+
+    function getCurrentBooksArray() {
+      if (state.activeTab === 'free') {
+        if (!Array.isArray(state.freeBooks) || state.freeBooks.length === 0) {
+          state.freeBooks = shuffleBooksNotSorted(buildFreeBooksByDifficulty(state.difficulty));
+        }
+        return state.freeBooks;
+      }
+      if (!Array.isArray(state.quizBooks) || state.quizBooks.length === 0) {
+        loadQuizAt(state.quizIndex || 0);
+      }
+      return state.quizBooks;
+    }
+
+    function setCurrentBooksArray(nextList) {
+      if (state.activeTab === 'free') {
+        state.freeBooks = nextList;
+        state.freeCheckResult = null;
+      } else {
+        state.quizBooks = nextList;
+      }
+    }
+
+    function isBoardLocked() {
+      return state.activeTab === 'quiz' && state.checked;
+    }
+
+    function swapBooks(indexA, indexB) {
+      if (isBoardLocked()) return;
+      const list = getCurrentBooksArray();
+      if (
+        indexA === indexB ||
+        indexA < 0 ||
+        indexB < 0 ||
+        indexA >= list.length ||
+        indexB >= list.length
+      ) {
+        return;
+      }
+      const next = [...list];
+      const temp = next[indexA];
+      next[indexA] = next[indexB];
+      next[indexB] = temp;
+      setCurrentBooksArray(next);
+      state.selectedIndex = indexB;
+      render();
+    }
+
+    function handleBookSelectOrSwap(targetIdx) {
+      if (isBoardLocked()) return;
+      if (state.selectedIndex === null) {
+        state.selectedIndex = targetIdx;
+        render();
+        return;
+      }
+      if (state.selectedIndex === targetIdx) {
+        state.selectedIndex = null;
+        render();
+        return;
+      }
+      swapBooks(state.selectedIndex, targetIdx);
+    }
+
+    function colorLabel(colorClass) {
+      const labels = {
+        'spine-solid-white': '흰색',
+        'spine-solid-lightgray': '연회색',
+        'spine-solid-darkgray': '진회색',
+        'spine-solid-black': '검정'
+      };
+      return labels[colorClass] || '단색';
+    }
+
+    function buildBookCardMarkup(book, idx, opts = {}) {
+      const { isSelected = false, isDropTarget = false, checkItem = null } = opts;
+      const solidClass = book.color || BOOK_SOLID_COLORS[idx % BOOK_SOLID_COLORS.length];
+
+      let topBadge = `
+        <span class="px-1.5 py-0.5 text-[11px] font-black border border-[#111111] bg-[#ffffff] text-[#111111] rounded">
+          #${idx + 1}
+        </span>
+      `;
+      let cardStateClass = solidClass;
+
+      if (checkItem) {
+        if (checkItem.ok) {
+          cardStateClass = 'is-result-ok';
+          topBadge = `
+            <span class="px-1.5 py-0.5 text-[10px] font-black bg-[#16a34a] text-[#ffffff] border border-[#14532d] rounded">
+              정답(${checkItem.rightPos})
+            </span>
+          `;
+        } else {
+          cardStateClass = 'is-result-bad';
+          topBadge = `
+            <span class="px-1.5 py-0.5 text-[10px] font-black bg-[#dc2626] text-[#ffffff] border border-[#7f1d1d] rounded">
+              오답-&gt;${checkItem.rightPos}
+            </span>
+          `;
+        }
+      }
+
+      const topStickerLabel = book.call.placement
+        ? `${book.area} · ${book.call.placement}`
+        : book.area;
+
+      const callLines = [];
+      if (book.call.classNo) callLines.push(book.call.classNo);
+      if (book.call.authorNo) callLines.push(book.call.authorNo);
+      if (book.call.vol) callLines.push(book.call.vol);
+      if (book.call.copy) callLines.push(book.call.copy);
+
+      const authorLine = book.koAuthor
+        ? `${book.koAuthor} (${book.authorRaw})`
+        : book.authorRaw;
+
+      return `
+        <div class="book-card ${cardStateClass} ${isSelected ? 'is-selected' : ''} ${isDropTarget ? 'is-drop-target' : ''} p-2">
+          <div class="flex flex-col items-center gap-1">
+            ${topBadge}
+            <span class="px-1.5 py-0.5 text-[10px] font-black border border-[#111111] bg-[#ffffff] text-[#111111] rounded">
+              단색:${escapeHtml(colorLabel(solidClass))}
+            </span>
+          </div>
+
+          <div class="title-pill flex flex-col items-center justify-center my-auto px-1">
+            <div class="vertical-title" title="${escapeAttr(book.koTitle)}">
+              ${escapeHtml(book.koTitle)}
+            </div>
+            <div class="text-[10px] font-bold text-[#222222] mt-1 text-center leading-tight">
+              ${escapeHtml(authorLine)}
+            </div>
+          </div>
+
+          <div class="call-sticker">
+            <div class="call-sticker-head">${escapeHtml(topStickerLabel)}</div>
+            <div class="call-sticker-body">
+              ${callLines.map((line) => `<div>${escapeHtml(line)}</div>`).join('')}
+            </div>
+            <div class="call-sticker-foot">${escapeHtml(book.call.kdc || '000')}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function showGhost(book, idx, x, y) {
+      const ghost = document.getElementById('pointer-book-ghost');
+      if (!ghost) return;
+      ghost.innerHTML = buildBookCardMarkup(book, idx, { isSelected: true });
+      ghost.style.display = 'block';
+      positionGhost(x, y);
+    }
+
+    function positionGhost(x, y) {
+      const ghost = document.getElementById('pointer-book-ghost');
+      if (!ghost || ghost.style.display === 'none') return;
+      const w = ghost.offsetWidth || 132;
+      const h = ghost.offsetHeight || 350;
+      ghost.style.transform = `translate3d(${x - w / 2}px, ${y - h / 2 - 10}px, 0) rotate(-3deg) scale(1.04)`;
+    }
+
+    function hideGhost() {
+      const ghost = document.getElementById('pointer-book-ghost');
+      if (!ghost) return;
+      ghost.style.display = 'none';
+      ghost.innerHTML = '';
+      ghost.style.transform = 'translate3d(-9999px, -9999px, 0)';
+    }
+
+    function findTargetIndexAtPoint(clientX, fallbackIdx) {
+      const items = Array.from(document.querySelectorAll('#books-row [data-idx]'));
+      if (items.length === 0) return fallbackIdx;
+
+      let closestIdx = fallbackIdx;
+      let bestDist = Infinity;
+
+      items.forEach((el) => {
+        const idx = Number(el.getAttribute('data-idx'));
+        const rect = el.getBoundingClientRect();
+        const midX = rect.left + rect.width / 2;
+        const dist = Math.abs(clientX - midX);
+        if (dist < bestDist) {
+          bestDist = dist;
+          closestIdx = idx;
+        }
+      });
+
+      return closestIdx;
+    }
+
+    function highlightDropTarget(targetIdx) {
+      const items = Array.from(document.querySelectorAll('#books-row [data-idx]'));
+      items.forEach((el) => {
+        const card = el.querySelector('.book-card');
+        if (!card) return;
+        const idx = Number(el.getAttribute('data-idx'));
+        if (idx === targetIdx) {
+          card.classList.add('is-drop-target');
+        } else {
+          card.classList.remove('is-drop-target');
+        }
+      });
+    }
+
+    function onBookPointerDown(e, idx) {
+      if (isBoardLocked()) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      const list = getCurrentBooksArray();
+      const book = list[idx];
+      if (!book) return;
+
+      pointerDrag = {
+        pointerId: e.pointerId,
+        startIdx: idx,
+        hoverIdx: idx,
+        startX: e.clientX,
+        startY: e.clientY,
+        moved: false,
+        book,
+        hostEl: e.currentTarget
+      };
+
+      window.addEventListener('pointermove', onDocPointerMove, { passive: false });
+      window.addEventListener('pointerup', onDocPointerUp);
+      window.addEventListener('pointercancel', onDocPointerUp);
+    }
+
+    function onDocPointerMove(e) {
+      if (!pointerDrag || pointerDrag.pointerId !== e.pointerId) return;
+
+      const dist = Math.hypot(e.clientX - pointerDrag.startX, e.clientY - pointerDrag.startY);
+      if (!pointerDrag.moved && dist > 6) {
+        pointerDrag.moved = true;
+        const innerCard = pointerDrag.hostEl.querySelector('.book-card');
+        if (innerCard) innerCard.classList.add('is-drag-origin');
+        showGhost(pointerDrag.book, pointerDrag.startIdx, e.clientX, e.clientY);
+      }
+
+      if (pointerDrag.moved) {
+        if (e.cancelable) e.preventDefault();
+        positionGhost(e.clientX, e.clientY);
+        const targetIdx = findTargetIndexAtPoint(e.clientX, pointerDrag.startIdx);
+        pointerDrag.hoverIdx = targetIdx;
+        highlightDropTarget(targetIdx);
+      }
+    }
+
+    function onDocPointerUp(e) {
+      if (!pointerDrag || pointerDrag.pointerId !== e.pointerId) return;
+
+      window.removeEventListener('pointermove', onDocPointerMove);
+      window.removeEventListener('pointerup', onDocPointerUp);
+      window.removeEventListener('pointercancel', onDocPointerUp);
+
+      const { startIdx, hoverIdx, moved, hostEl } = pointerDrag;
+      const innerCard = hostEl.querySelector('.book-card');
+      if (innerCard) innerCard.classList.remove('is-drag-origin');
+      hideGhost();
+      pointerDrag = null;
+
+      if (moved) {
+        if (startIdx !== hoverIdx) {
+          swapBooks(startIdx, hoverIdx);
+        } else {
+          render();
+        }
+      } else {
+        handleBookSelectOrSwap(startIdx);
+      }
+    }
+
+    function onBookKeyDown(e, idx) {
+      if (isBoardLocked()) return;
+      const list = getCurrentBooksArray();
+      if (e.key === 'ArrowLeft' && idx > 0) {
+        e.preventDefault();
+        swapBooks(idx, idx - 1);
+      } else if (e.key === 'ArrowRight' && idx < list.length - 1) {
+        e.preventDefault();
+        swapBooks(idx, idx + 1);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleBookSelectOrSwap(idx);
+      }
+    }
+
+    /* =========================================================================
+       6. 퀴즈 정답 확인 및 다음 문제 진행
+       ========================================================================= */
+    function checkQuizAnswer() {
+      const prob = currentQuizProblem();
+      if (!prob || state.checked) return;
+
+      const sorted = getSortedBooks(prob.books);
+      const expectedIds = sorted.map((b) => b.id);
+      const itemStatuses = state.quizBooks.map((book, idx) => {
+        const rightPos = expectedIds.indexOf(book.id) + 1;
+        return {
+          book,
+          userPos: idx + 1,
+          rightPos,
+          ok: rightPos === idx + 1
+        };
+      });
+
+      const allCorrect = itemStatuses.every((s) => s.ok);
+      state.checked = true;
+      state.selectedIndex = null;
+      state.checkResult = {
+        allCorrect,
+        sorted,
+        itemStatuses
+      };
+
+      state.history.push({
+        problemId: prob.id,
+        allCorrect
+      });
+
+      if (!allCorrect) {
+        recordWrong(prob.id);
+      } else if (state.quizMode === 'wrong') {
+        clearWrongIfSolved(prob.id);
+      }
+
+      render();
+    }
+
+    function nextQuizProblem() {
+      if (!state.checked) {
+        showBanner('먼저 [정답 확인] 버튼을 눌러 채점과 해설을 확인하세요.');
+        return;
+      }
+      hideBanner();
+      if (state.quizIndex + 1 < state.quizList.length) {
+        loadQuizAt(state.quizIndex + 1);
+        render();
+      } else {
+        state.quizCompleted = true;
+        render();
+      }
+    }
+
+    /* =========================================================================
+       7. 서가 및 화면 렌더링 함수 (방어 코드 포함)
+       ========================================================================= */
+    function renderShelf(books, opts = {}) {
+      const safeBooks = Array.isArray(books) && books.length > 0
+        ? books
+        : buildFreeBooksByDifficulty(state.difficulty);
+      const { locked = false, itemStatuses = null } = opts;
+      const selIdx = !locked && state.selectedIndex !== null && safeBooks[state.selectedIndex]
+        ? state.selectedIndex
+        : null;
+
+      return `
+        <div class="shelf-outer p-3 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-black mb-2.5 px-1">
+            <span class="px-2.5 py-1 rounded border-2 border-[#111111] bg-[#ffffff]">
+              왼쪽 시작 (1번)
+            </span>
+            <span class="text-[#222222]">
+              ${
+                locked
+                  ? '채점 완료: 맞은 책/슬롯은 초록색, 틀린 책/슬롯은 빨간색입니다'
+                  : '책을 드래그하거나 클릭해 선택 후 다른 책/번호 버튼과 맞바꾸세요 (책의 단색 색상이 함께 이동)'
+              }
+            </span>
+            <span class="px-2.5 py-1 rounded border-2 border-[#111111] bg-[#ffffff]">
+              오른쪽 끝 (${safeBooks.length}번)
+            </span>
+          </div>
+
+          <div class="shelf-plank px-2 sm:px-3 pt-5 sm:pt-7 pb-3 sm:pb-4 overflow-x-auto">
+            <div id="books-row" class="flex items-end justify-start sm:justify-center gap-2 sm:gap-3 md:gap-4 min-w-max py-2 mx-auto">
+              ${safeBooks
+                .map((book, idx) => {
+                  const isSel = selIdx === idx;
+                  const statusItem = locked && Array.isArray(itemStatuses) ? itemStatuses[idx] : null;
+                  const cardHtml = buildBookCardMarkup(book, idx, {
+                    isSelected: isSel,
+                    checkItem: statusItem
+                  });
+
+                  return `
+                    <div
+                      data-idx="${idx}"
+                      tabindex="${locked ? '-1' : '0'}"
+                      role="button"
+                      aria-label="${idx + 1}번 위치: ${escapeAttr(book.koTitle)}"
+                      onpointerdown="onBookPointerDown(event, ${idx})"
+                      onkeydown="onBookKeyDown(event, ${idx})"
+                      class="${locked ? 'cursor-default' : 'cursor-grab'} focus:outline-none"
+                    >
+                      ${cardHtml}
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+
+          ${
+            !locked
+              ? `
+            <div class="mt-3 pt-3 border-t-2 border-dashed border-[#111111] flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div class="text-xs font-black text-[#111111]">
+                ${
+                  selIdx !== null
+                    ? `선택된 책 [${selIdx + 1}번 · ${escapeHtml(safeBooks[selIdx].koTitle)} · ${escapeHtml(colorLabel(safeBooks[selIdx].color))}]: 맞바꿀 책 번호를 누르거나 좌/우로 옮기세요.`
+                    : '팁: 책이나 번호 버튼을 눌러 선택하면 다른 위치의 책과 자리를 바꿀 수 있습니다.'
+                }
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${
+                  selIdx !== null
+                    ? safeBooks
+                        .map(
+                          (b, targetIdx) => `
+                        <button
+                          type="button"
+                          onclick="swapBooks(${selIdx}, ${targetIdx})"
+                          class="doodle-btn px-2.5 py-1 text-xs font-black ${
+                            targetIdx === selIdx
+                              ? 'bg-[#111111] text-[#ffffff]'
+                              : 'bg-[#ffffff] text-[#111111]'
+                          }"
+                        >
+                          ${targetIdx + 1}번과 맞바꿈
+                        </button>
+                      `
+                        )
+                        .join('')
+                    : safeBooks
+                        .map(
+                          (b, idx) => `
+                        <button
+                          type="button"
+                          onclick="handleBookSelectOrSwap(${idx})"
+                          class="doodle-btn px-2.5 py-1 text-xs font-black bg-[#ffffff] text-[#111111]"
+                        >
+                          ${idx + 1}번 책 선택 (${escapeHtml(colorLabel(b.color))})
+                        </button>
+                      `
+                        )
+                        .join('')
+                }
+                <button
+                  type="button"
+                  onclick="if(state.selectedIndex !== null) swapBooks(state.selectedIndex, state.selectedIndex - 1)"
+                  ${selIdx === null || selIdx <= 0 ? 'disabled' : ''}
+                  class="doodle-btn px-2.5 py-1 text-xs font-black bg-[#ffffff]"
+                >
+                  &lt;- 왼쪽과 교체
+                </button>
+                <button
+                  type="button"
+                  onclick="if(state.selectedIndex !== null) swapBooks(state.selectedIndex, state.selectedIndex + 1)"
+                  ${selIdx === null || selIdx >= safeBooks.length - 1 ? 'disabled' : ''}
+                  class="doodle-btn px-2.5 py-1 text-xs font-black bg-[#ffffff]"
+                >
+                  오른쪽과 교체 -&gt;
+                </button>
+              </div>
+            </div>
+          `
+              : ''
+          }
+        </div>
+      `;
+    }
+
+    function renderQuizView() {
+      if (state.quizCompleted) {
+        return renderQuizSummaryView();
+      }
+
+      const prob = currentQuizProblem();
+      const total = state.quizList.length;
+      const cur = state.quizIndex + 1;
+
+      return `
+        <section class="space-y-5">
+          <div class="doodle-panel p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 text-xs font-black bg-[#111111] text-[#ffffff] rounded">
+                  난이도: ${escapeHtml(prob.difficulty)}
+                </span>
+                <span class="px-2.5 py-0.5 text-xs font-black border border-[#111111] bg-[#faf9f5] rounded">
+                  ${escapeHtml(prob.category)}
+                </span>
+              </div>
+              <span class="text-sm font-black">문제 ${cur} / ${total}</span>
+            </div>
+
+            <h2 class="text-lg sm:text-xl font-black text-[#111111]">
+              ${escapeHtml(prob.title)}
+            </h2>
+            <p class="text-xs sm:text-sm text-[#333333]">
+              ${escapeHtml(prob.hint)}
+            </p>
+          </div>
+
+          ${renderShelf(state.quizBooks, {
+            locked: state.checked,
+            itemStatuses: state.checked && state.checkResult ? state.checkResult.itemStatuses : null
+          })}
+
+          <div class="doodle-panel p-4 flex items-center justify-center">
+            ${
+              !state.checked
+                ? `
+                <button
+                  type="button"
+                  onclick="checkQuizAnswer()"
+                  class="doodle-btn px-6 py-2.5 text-sm font-black bg-[#111111] text-[#ffffff]"
+                >
+                  정답확인
+                </button>
+              `
+                : `
+                <button
+                  type="button"
+                  onclick="nextQuizProblem()"
+                  class="doodle-btn px-6 py-2.5 text-sm font-black bg-[#111111] text-[#ffffff]"
+                >
+                  ${cur < total ? '다음 문제' : '퀴즈 결과 보기'}
+                </button>
+              `
+            }
+          </div>
+
+          ${state.checked && state.checkResult ? renderExplanationCard(prob, state.checkResult) : ''}
+        </section>
+      `;
+    }
+
+    function renderExplanationCard(prob, res) {
+      return `
+        <div class="doodle-panel p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-[#111111]">
+            <h3 class="text-lg font-black ${res.allCorrect ? 'text-[#16a34a]' : 'text-[#dc2626]'}">
+              ${res.allCorrect ? '[정답] 서가 순서가 맞았습니다' : '[오답] 해설을 확인하세요'}
+            </h3>
+            <span class="px-3 py-1 text-xs font-black border-2 border-[#111111] bg-[#faf9f5] rounded">
+              난이도: ${escapeHtml(prob.difficulty)} · ${res.allCorrect ? '정답' : '오답노트 저장'}
+            </span>
+          </div>
+
+          <div class="doodle-subpanel p-3.5 space-y-1.5">
+            <div class="text-xs font-black">해설</div>
+            <p class="text-sm leading-relaxed text-[#111111]">
+              ${escapeHtml(prob.explanation)}
+            </p>
+          </div>
+
+          <div>
+            <div class="text-xs font-black mb-2">정답 서가 순서 (왼쪽 1번 -&gt; 오른쪽 끝)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              ${res.sorted
+                .map(
+                  (b, i) => `
+                <div class="doodle-subpanel p-3">
+                  <div class="flex items-center justify-between text-xs font-black mb-1">
+                    <span class="px-2 py-0.5 bg-[#111111] text-[#ffffff] rounded">${i + 1}번</span>
+                    <span class="font-mono">${escapeHtml(b.call.classNo)} · ${escapeHtml(b.call.authorNo)}</span>
+                  </div>
+                  <div class="text-sm font-black">${escapeHtml(b.koTitle)}</div>
+                  <div class="text-xs text-[#333333] mt-0.5">
+                    ${escapeHtml(b.koAuthor)} (${escapeHtml(b.authorRaw)})
+                    ${b.call.vol ? ` · ${escapeHtml(b.call.vol)}` : ''}
+                    ${b.call.copy ? ` · ${escapeHtml(b.call.copy)}` : ''}
+                  </div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderQuizSummaryView() {
+      const total = state.history.length;
+      const correctCnt = state.history.filter((h) => h.allCorrect).length;
+      const wrongCnt = total - correctCnt;
+
+      return `
+        <section class="doodle-panel p-6 sm:p-8 text-center space-y-6">
+          <div>
+            <span class="px-3 py-1 text-xs font-black border-2 border-[#111111] bg-[#faf9f5] rounded-full">
+              퀴즈 완료
+            </span>
+            <h2 class="font-doodle text-3xl sm:text-4xl font-bold mt-2">
+              퀴즈 연습이 끝났습니다!
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-xl mx-auto">
+            <div class="doodle-subpanel p-4">
+              <div class="text-xs font-bold">푼 문제</div>
+              <div class="text-2xl font-black mt-1">${total}문제</div>
+            </div>
+            <div class="doodle-subpanel p-4">
+              <div class="text-xs font-bold">정답</div>
+              <div class="text-2xl font-black mt-1">${correctCnt}문제</div>
+            </div>
+            <div class="doodle-subpanel p-4">
+              <div class="text-xs font-bold">오답</div>
+              <div class="text-2xl font-black mt-1">${wrongCnt}문제</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onclick="startQuiz('all')"
+              class="doodle-btn px-5 py-2.5 text-sm font-black bg-[#111111] text-[#ffffff]"
+            >
+              전체 퀴즈 다시 풀기
+            </button>
+            <button
+              type="button"
+              onclick="setActiveTab('wrong')"
+              class="doodle-btn px-5 py-2.5 text-sm font-black bg-[#ffffff] text-[#111111]"
+            >
+              오답노트 보기 (${state.wrongNotes.length})
+            </button>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderWrongView() {
+      if (state.wrongNotes.length === 0) {
+        return `
+          <section class="doodle-panel p-6 sm:p-8 text-center space-y-4">
+            <h2 class="text-xl font-black">오답노트가 비어 있습니다</h2>
+            <p class="text-sm text-[#333333]">
+              퀴즈에서 틀린 문제는 이곳에 모이고, 다시 풀어서 맞히면 오답노트에서 사라집니다.
+            </p>
+            <button
+              type="button"
+              onclick="startQuiz('all')"
+              class="doodle-btn px-5 py-2.5 text-sm font-black bg-[#111111] text-[#ffffff]"
+            >
+              퀴즈 시작하기
+            </button>
+          </section>
+        `;
+      }
+
+      const listHtml = state.wrongNotes
+        .map((rec) => {
+          const prob = QUIZ_PROBLEMS.find((q) => q.id === rec.problemId);
+          if (!prob) return '';
+          const sorted = getSortedBooks(prob.books);
+
+          return `
+            <article class="doodle-panel p-5 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b-2 border-[#111111]">
+                <div>
+                  <span class="px-2.5 py-0.5 text-xs font-black bg-[#111111] text-[#ffffff] rounded">
+                    오답 ${rec.count}회 · ${escapeHtml(prob.difficulty)}
+                  </span>
+                  <span class="text-xs font-bold ml-2 text-[#333333]">${escapeHtml(prob.category)}</span>
+                  <h3 class="text-lg font-black mt-1">${escapeHtml(prob.title)}</h3>
+                </div>
+                <button
+                  type="button"
+                  onclick="startQuiz('wrong', ['${escapeAttr(prob.id)}'])"
+                  class="doodle-btn px-4 py-2 text-xs sm:text-sm font-black bg-[#111111] text-[#ffffff] shrink-0"
+                >
+                  이 문제 다시 풀기
+                </button>
+              </div>
+
+              <p class="text-sm leading-relaxed text-[#111111]">
+                <strong>해설:</strong> ${escapeHtml(prob.explanation)}
+              </p>
+
+              <div class="flex flex-wrap gap-2 pt-1">
+                ${sorted
+                  .map(
+                    (b, i) => `
+                  <span class="px-2.5 py-1 text-xs font-bold border border-[#111111] bg-[#faf9f5] rounded">
+                    ${i + 1}. ${escapeHtml(b.call.classNo)} ${escapeHtml(b.call.authorNo)}
+                    ${b.call.vol ? escapeHtml(b.call.vol) : ''}
+                    ${b.call.copy ? escapeHtml(b.call.copy) : ''} (${escapeHtml(b.koTitle)})
+                  </span>
+                `
+                  )
+                  .join('')}
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      return `
+        <section class="space-y-4">
+          <div class="doodle-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-black">오답노트 (${state.wrongNotes.length}문제)</h2>
+              <p class="text-xs sm:text-sm text-[#333333]">
+                해설을 확인한 뒤 다시 풀어보고 정답을 맞히면 해결됩니다.
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick="startQuiz('wrong')"
+              class="doodle-btn px-4 py-2 text-xs sm:text-sm font-black bg-[#111111] text-[#ffffff] shrink-0"
+            >
+              오답 전체 재도전
+            </button>
+          </div>
+          ${listHtml}
+        </section>
+      `;
+    }
+
+    function renderFreeView() {
+      const levels = ['쉬움', '보통', '어려움'];
+      const statuses = state.freeCheckResult ? state.freeCheckResult.itemStatuses : null;
+
+      return `
+        <section class="space-y-5">
+          <div class="doodle-panel p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-black mr-1">난이도 선택:</span>
+                ${levels
+                  .map(
+                    (lvl) => `
+                  <button
+                    type="button"
+                    onclick="selectDifficulty('${lvl}')"
+                    class="doodle-btn px-3 py-1 text-xs font-black ${
+                      state.difficulty === lvl
+                        ? 'bg-[#111111] text-[#ffffff]'
+                        : 'bg-[#ffffff] text-[#111111]'
+                    }"
+                  >
+                    ${lvl} (${lvl === '쉬움' ? '3권' : lvl === '보통' ? '4권' : '5권'})
+                  </button>
+                `
+                  )
+                  .join('')}
+              </div>
+
+              <div class="text-xs font-black text-[#222222]">
+                ${escapeHtml(DIFFICULTY_INFO[state.difficulty] || DIFFICULTY_INFO['쉬움'])}
+              </div>
+
+              <h2 class="text-lg sm:text-xl font-black">
+                책의 단색이 함께 움직이는지 확인하며 서가 순서를 맞춰 보세요
+              </h2>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onclick="selectDifficulty('${state.difficulty}')"
+                class="doodle-btn px-3.5 py-2 text-xs sm:text-sm font-black bg-[#ffffff]"
+              >
+                다시 섞기
+              </button>
+              <button
+                type="button"
+                onclick="checkFreeBooks()"
+                class="doodle-btn px-4 py-2 text-xs sm:text-sm font-black bg-[#111111] text-[#ffffff]"
+              >
+                순서 점검
+              </button>
+            </div>
+          </div>
+
+          ${renderShelf(state.freeBooks, {
+            locked: false,
+            itemStatuses: statuses
+          })}
+
+          ${
+            state.freeCheckResult
+              ? `
+            <div class="doodle-panel p-5 space-y-3">
+              <div class="text-base font-black ${state.freeCheckResult.isCorrectOrder ? 'text-[#16a34a]' : 'text-[#dc2626]'}">
+                ${
+                  state.freeCheckResult.isCorrectOrder
+                    ? '[정답] 서가 순서가 정확합니다! (맞은 슬롯: 초록색)'
+                    : '[점검 결과] 맞은 위치는 초록색, 틀린 위치는 빨간색으로 표시됩니다.'
+                }
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                ${state.freeCheckResult.itemStatuses
+                  .map(
+                    (st, i) => `
+                  <div class="p-2.5 border-2 rounded text-xs font-black ${st.ok ? 'slot-result-ok' : 'slot-result-bad'}">
+                    ${i + 1}번 위치: ${st.ok ? '맞음(초록)' : `틀림(빨강 -> ${st.rightPos}번)`} · ${escapeHtml(st.book.koTitle)}
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+              <div class="flex flex-wrap gap-2 pt-1">
+                ${state.freeCheckResult.sorted
+                  .map(
+                    (b, i) => `
+                  <span class="px-2.5 py-1 text-xs font-bold border border-[#111111] bg-[#faf9f5] rounded">
+                    ${i + 1}. ${escapeHtml(b.call.classNo)} ${escapeHtml(b.call.authorNo)}
+                    ${b.call.vol ? escapeHtml(b.call.vol) : ''}
+                    ${b.call.copy ? escapeHtml(b.call.copy) : ''} (${escapeHtml(b.koTitle)})
+                  </span>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+              : ''
+          }
+        </section>
+      `;
+    }
+
+    function renderRulesView() {
+      return `
+        <section class="space-y-5">
+          <div class="doodle-panel p-5 space-y-3">
+            <h2 class="text-xl font-black">청구기호 구성 &amp; 서가배열 규칙</h2>
+            <p class="text-sm leading-relaxed text-[#222222]">
+              서가에서는 <strong>왼쪽에서 오른쪽</strong>으로 진행하며, 청구기호는 <strong>위에서 아래</strong>(별치기호 -&gt; 분류기호 -&gt; 저자기호 -&gt; 권차기호 -&gt; 복본기호) 순으로 비교합니다.
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+              <div class="doodle-subpanel p-3.5 text-xs sm:text-sm space-y-1">
+                <div class="font-black">난이도 안내</div>
+                <p class="text-[#333333]">쉬움(3권) / 보통(4권) / 어려움(5권)</p>
+              </div>
+              <div class="doodle-subpanel p-3.5 text-xs sm:text-sm space-y-1">
+                <div class="font-black">소수점 자릿수 비교</div>
+                <p class="text-[#333333]">소수점 아래는 한 자리씩 비교합니다. (예: 813.12 &lt; 813.2 &lt; 813.5)</p>
+              </div>
+              <div class="doodle-subpanel p-3.5 text-xs sm:text-sm space-y-1">
+                <div class="font-black">권차(v.)와 복본(c.)</div>
+                <p class="text-[#333333]">v.1 -&gt; v.2 순으로 배열하며, 같은 권 안에서는 c.1 -&gt; c.2 순입니다.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="doodle-panel p-5 space-y-3">
+            <h3 class="text-lg font-black">영어 알파벳(A~Z) 한글 발음 변환표</h3>
+            <div id="rules-phonetic-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 lg:grid-cols-9 gap-2"></div>
+          </div>
+
+          <div class="doodle-panel p-5 space-y-4">
+            <h3 class="text-lg font-black">한글 자음 · 모음 순서</h3>
+            <div>
+              <div class="text-xs font-black mb-2">자음 (19자)</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${CHO_ORDER.map(
+                  (c, idx) => `
+                  <span class="px-2.5 py-1 text-xs font-black border border-[#111111] bg-[#faf9f5] rounded">
+                    ${idx + 1}.${escapeHtml(c)}
+                  </span>
+                `
+                ).join('')}
+              </div>
+            </div>
+            <div>
+              <div class="text-xs font-black mb-2">모음 (21자)</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${JUNG_ORDER.map(
+                  (v, idx) => `
+                  <span class="px-2.5 py-1 text-xs font-black border border-[#111111] bg-[#faf9f5] rounded">
+                    ${idx + 1}.${escapeHtml(v)}
+                  </span>
+                `
+                ).join('')}
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function escapeHtml(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(v) {
+      return escapeHtml(v);
+    }
+
+    function syncTabStyles() {
+      const tabs = {
+        quiz: document.getElementById('btn-tab-quiz'),
+        wrong: document.getElementById('btn-tab-wrong'),
+        free: document.getElementById('btn-tab-free'),
+        rules: document.getElementById('btn-tab-rules')
+      };
+
+      Object.entries(tabs).forEach(([key, btn]) => {
+        if (!btn) return;
+        const base = 'doodle-btn px-3.5 py-2 text-xs sm:text-sm font-black';
+        const flexExtra = key === 'wrong' ? ' flex items-center gap-1.5' : '';
+        if (key === state.activeTab) {
+          btn.className = `${base}${flexExtra} bg-[#111111] text-[#ffffff]`;
+        } else {
+          btn.className = `${base}${flexExtra} bg-[#ffffff] text-[#111111]`;
+        }
+      });
+    }
+
+    function renderPhoneticGrids() {
+      const itemsHtml = Object.entries(ENG_PHONETIC_MAP)
+        .map(
+          ([letter, sound]) => `
+          <div class="px-2 py-1 border border-[#111111] bg-[#ffffff] rounded text-xs flex items-center justify-between gap-1">
+            <span class="font-mono font-black">${escapeHtml(letter)}</span>
+            <span class="font-bold text-[#222222]">${escapeHtml(sound)}</span>
+          </div>
+        `
+        )
+        .join('');
+
+      const headerGrid = document.getElementById('phonetic-guide-grid');
+      if (headerGrid) headerGrid.innerHTML = itemsHtml;
+
+      const rulesGrid = document.getElementById('rules-phonetic-grid');
+      if (rulesGrid) rulesGrid.innerHTML = itemsHtml;
+    }
+
+    function setActiveTab(tab) {
+      hideBanner();
+      state.activeTab = tab;
+      state.selectedIndex = null;
+
+      if (tab === 'quiz' && (!Array.isArray(state.quizBooks) || state.quizBooks.length === 0)) {
+        state.quizList = [...QUIZ_PROBLEMS];
+        loadQuizAt(0);
+      } else if (tab === 'free' && (!Array.isArray(state.freeBooks) || state.freeBooks.length === 0)) {
+        state.freeBooks = shuffleBooksNotSorted(buildFreeBooksByDifficulty(state.difficulty));
+      }
+
+      render();
+    }
+
+    function render() {
+      try {
+        syncTabStyles();
+        renderPhoneticGrids();
+        const container = document.getElementById('main-container');
+        if (!container) return;
+
+        if (state.activeTab === 'quiz') {
+          container.innerHTML = renderQuizView();
+        } else if (state.activeTab === 'wrong') {
+          container.innerHTML = renderWrongView();
+        } else if (state.activeTab === 'free') {
+          container.innerHTML = renderFreeView();
+        } else if (state.activeTab === 'rules') {
+          container.innerHTML = renderRulesView();
+        } else {
+          container.innerHTML = renderQuizView();
+        }
+      } catch (err) {
+        const container = document.getElementById('main-container');
+        if (container) {
+          container.innerHTML = `
+            <div class="doodle-panel p-5 space-y-3">
+              <div class="text-base font-black text-[#dc2626]">화면 렌더링 중 오류가 발생해 기본 서가를 표시합니다.</div>
+              ${renderShelf(buildFreeBooksByDifficulty('쉬움'), { locked: false })}
+            </div>
+          `;
+        }
+      }
+    }
+
+    /* =========================================================================
+       8. 초기 실행 (DOMContentLoaded + 즉시 안전 초기화)
+       ========================================================================= */
+    function initApp() {
+      state.wrongNotes = loadWrongNotes();
+      updateWrongBadge();
+      state.quizList = [...QUIZ_PROBLEMS];
+      loadQuizAt(0);
+      state.freeBooks = shuffleBooksNotSorted(buildFreeBooksByDifficulty(state.difficulty));
+      render();
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
